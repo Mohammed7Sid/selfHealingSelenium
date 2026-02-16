@@ -1,0 +1,52 @@
+stages:
+  - test
+  - report
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository"
+
+cache:
+  paths:
+    - .m2/repository/
+    - target/
+
+# API Testing Stage
+api_tests:
+  stage: test
+  image: maven:3.8.6-openjdk-11
+  before_script:
+    - cd api-testing
+  script:
+    - echo "Running Alpha Vantage API Tests..."
+    - mvn clean test -Dapi.key=$ALPHA_VANTAGE_API_KEY
+  after_script:
+    - echo "API Tests Completed"
+  artifacts:
+    when: always
+    paths:
+      - api-testing/test-output/
+      - api-testing/target/surefire-reports/
+    reports:
+      junit: api-testing/target/surefire-reports/TEST-*.xml
+    expire_in: 30 days
+  only:
+    - main
+    - merge_requests
+  tags:
+    - docker
+
+# Generate HTML Report
+generate_report:
+  stage: report
+  image: alpine:latest
+  dependencies:
+    - api_tests
+  script:
+    - echo "Test reports generated and available in artifacts"
+  artifacts:
+    paths:
+      - api-testing/test-output/extent-report.html
+    expire_in: 30 days
+  only:
+    - main
+    - merge_requests
